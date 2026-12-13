@@ -1,0 +1,39 @@
+{
+ "reporters": {
+  "Japan": {
+   "first": 202001,
+   "last": 202610,
+   "rows": 46526
+  },
+  "USA": {
+   "first": 202001,
+   "last": 202610,
+   "rows": 67125
+  },
+  "Korea": {
+   "first": 202001,
+   "last": 202610,
+   "rows": 47269
+  },
+  "China": {
+   "first": 202001,
+   "last": 202610,
+   "rows": 105514
+  },
+  "Taiwan": {
+   "first": 202001,
+   "last": 202611,
+   "rows": 36884
+  },
+  "India": {
+   "first": 202001,
+   "last": 202609,
+   "rows": 54409
+  },
+  "Thailand": {
+   "first": 202001,
+   "last": 202610,
+   "rows": 37412
+  }
+ }
+}

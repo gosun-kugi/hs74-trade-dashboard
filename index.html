@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>銅（HS74類）輸出入ダッシュボード | 7か国 月別統計 2020–</title>
+<meta name="description" content="HS74類（銅およびその製品）のうち7403・7404・7407・7408・7409・7410配下28品目の月別輸出入を、日本・米国・韓国・中国・台湾・インド・タイの7か国について相手国別に表示するダッシュボード。">
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
+<style>
+  :root{--bg:#f7f7f5;--card:#fff;--ink:#1a1a1a;--muted:#666;--accent:#b87333;--border:#e2e0dc}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif;background:var(--bg);color:var(--ink)}
+  header{background:#26221f;color:#fff;padding:20px 16px}
+  header h1{margin:0 0 4px;font-size:20px}
+  header p{margin:0;font-size:13px;color:#cfc8c0}
+  main{max-width:1080px;margin:0 auto;padding:16px}
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin-bottom:16px}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:14px 16px}
+  .card .label{font-size:12px;color:var(--muted)}
+  .card .value{font-size:26px;font-weight:700;margin:2px 0}
+  .card .sub{font-size:12px;color:var(--muted)}
+  .up{color:#1a7f37}.down{color:#c0392b}
+  .panel{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:16px}
+  .controls{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:8px;align-items:flex-end}
+  .controls label{font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:4px}
+  .controls label.chk{flex-direction:row;align-items:center;font-size:13px;color:var(--ink);padding-bottom:8px}
+  select{font-size:14px;padding:6px 8px;border:1px solid var(--border);border-radius:6px;background:#fff;max-width:260px}
+  button{font-size:13px;padding:7px 12px;border:1px solid var(--border);border-radius:6px;background:#fff;cursor:pointer}
+  #chart{width:100%;height:480px}
+  #stats{font-size:13px;color:var(--muted);margin-top:6px}
+  .notes{font-size:12.5px;color:var(--muted);line-height:1.7;margin-top:16px}
+  .notes a{color:var(--accent)}
+  footer{font-size:12px;color:var(--muted);text-align:center;padding:20px}
+  @media(max-width:640px){#chart{height:360px}.card .value{font-size:22px}}
+</style>
+</head>
+<body>
+<header>
+  <h1>銅（HS74類）輸出入ダッシュボード</h1>
+  <p>7403・7404・7407・7408・7409・7410 配下28品目の月別輸出入（相手国別）— 日本・米国・韓国・中国・台湾・インド・タイ、2020年1月〜</p>
+</header>
+<main>
+  <section class="cards" id="cards"></section>
+  <section class="panel">
+    <div class="controls">
+      <label>報告国<select id="reporter"></select></label>
+      <label>輸出入<select id="flow">
+        <option value="export">輸出</option>
+        <option value="import">輸入</option>
+      </select></label>
+      <label>品目<select id="hs6"></select></label>
+      <label>相手国<select id="partner"></select></label>
+      <label>指標<select id="metric">
+        <option value="v">金額（米ドル）</option>
+        <option value="q">数量（kg）</option>
+      </select></label>
+      <label>表示<select id="mode">
+        <option value="monthly">月ごと</option>
+        <option value="annual_sum">年合計</option>
+        <option value="annual_avg">年毎の月平均</option>
+        <option value="ma12">12か月移動平均</option>
+      </select></label>
+      <label>期間<select id="range">
+        <option value="0">全期間</option>
+        <option value="60">直近5年</option>
+        <option value="36">直近3年</option>
+      </select></label>
+      <label class="chk"><input type="checkbox" id="overlay"> 上位5相手国を重ねる</label>
+      <button id="dl">表示中データをCSV保存</button>
+    </div>
+    <div id="chart"></div>
+    <div id="stats"></div>
+  </section>
+  <section class="notes" id="notes"></section>
+</main>
+<footer>HS74類輸出入ダッシュボード（個人作成・無料公開）</footer>
+<script>
+const REPORTERS = {Japan:'日本', USA:'米国', Korea:'韓国', China:'中国', Taiwan:'台湾', India:'インド', Thailand:'タイ'};
+const HS6 = {
+ 'ALL':'全28品目合計（Worldのみ）',
+ '740311':'740311 精製銅カソード','740312':'740312 ワイヤーバー','740313':'740313 ビレット',
+ '740319':'740319 その他精製銅（塊）','740321':'740321 銅亜鉛合金・黄銅（塊）','740322':'740322 銅すず合金・青銅（塊）',
+ '740329':'740329 その他銅合金（塊）','740400':'740400 銅のくず',
+ '740710':'740710 精製銅の棒・形材','740721':'740721 黄銅の棒・形材','740729':'740729 その他銅合金の棒・形材',
+ '740811':'740811 精製銅線（断面6mm超）','740819':'740819 精製銅線（その他）',
+ '740821':'740821 黄銅線（断面6mm超）','740822':'740822 黄銅線（その他）','740829':'740829 その他銅合金線',
+ '740911':'740911 精製銅板・シート（コイル）','740919':'740919 精製銅板・シート（その他）',
+ '740921':'740921 黄銅板・シート（コイル）','740929':'740929 黄銅板・シート（その他）',
+ '740931':'740931 青銅板・シート（コイル）','740939':'740939 青銅板・シート（その他）',
+ '740940':'740940 銅ニッケル合金・洋白の板・シート','740990':'740990 その他銅合金板・シート',
+ '741011':'741011 精製銅はく（裏張りなし）','741012':'741012 銅合金はく（裏張りなし）',
+ '741021':'741021 精製銅はく（裏張りあり）','741022':'741022 銅合金はく（裏張りあり）'
+};
+const $ = id => document.getElementById(id);
+const cache = {};
+let chart, meta;
+
+function fmtUSD(v){ if(v==null) return '—';
+  const a=Math.abs(v);
+  if(a>=1e9) return (v/1e9).toFixed(2)+' 十億ドル';
+  if(a>=1e6) return (v/1e6).toFixed(1)+' 百万ドル';
+  return v.toLocaleString()+' ドル'; }
+function fmtKg(v){ if(v==null) return '—';
+  const a=Math.abs(v);
+  if(a>=1e6) return (v/1e6).toFixed(2)+' 千t';
+  if(a>=1e3) return (v/1e3).toFixed(1)+' t';
+  return v.toLocaleString()+' kg'; }
+function fmtVal(v, metric){ return metric==='v' ? fmtUSD(v) : fmtKg(v); }
+function ymLabel(m){ return Math.floor(m/100)+'/'+String(m%100).padStart(2,'0'); }
+
+async function loadReporter(rep){
+  if(!cache[rep]) cache[rep] = await (await fetch('data/'+rep+'.json')).json();
+  return cache[rep];
+}
+
+function transform(months, arr, mode){
+  if(mode==='monthly') return {x: months.map(ymLabel), y: arr};
+  if(mode==='ma12'){
+    const y = arr.map((_,i)=>{
+      if(i<11) return null;
+      let s=0,n=0;
+      for(let j=i-11;j<=i;j++){ if(arr[j]!=null){s+=arr[j];n++;} }
+      return n? s/n : null;
+    });
+    return {x: months.map(ymLabel), y};
+  }
+  const years=[...new Set(months.map(m=>Math.floor(m/100)))];
+  const y = years.map(yr=>{
+    const vals = arr.filter((v,i)=>Math.floor(months[i]/100)===yr && v!=null);
+    if(!vals.length) return null;
+    const s = vals.reduce((a,b)=>a+b,0);
+    return mode==='annual_sum' ? s : s/vals.length;
+  });
+  return {x: years.map(String), y};
+}
+
+async function render(){
+  const rep=$('reporter').value, flow=$('flow').value, hs6=$('hs6').value,
+        metric=$('metric').value, mode=$('mode').value, range=+($('range').value);
+  const d = await loadReporter(rep);
+  // 相手国リスト更新
+  const partners = d.partners[flow+'|'+hs6] || ['World'];
+  const prev = $('partner').value;
+  $('partner').innerHTML = partners.map(p=>`<option value="${p}">${p==='World'?'World（世界計）':p==='Other'?'Other（その他）':p}</option>`).join('');
+  $('partner').value = partners.includes(prev) ? prev : 'World';
+  const partner = $('partner').value;
+  const overlay = $('overlay').checked && hs6!=='ALL';
+  const names = overlay ? partners.filter(p=>p!=='World'&&p!=='Other').slice(0,5) : [partner];
+  let months = d.months;
+  const series = names.map(name=>{
+    const s = d.series[flow+'|'+hs6+'|'+name];
+    let arr = s ? s[metric] : months.map(()=>null);
+    let ms = months;
+    if(range && mode!=='annual_sum' && mode!=='annual_avg'){ ms = months.slice(-range); arr = arr.slice(-range); }
+    const t = transform(ms, arr, mode);
+    return {name: name==='World'?'World':name, type:'line', smooth:false, symbol:'none',
+            data:t.y, _x:t.x, connectNulls:false};
+  });
+  const x = series[0]._x;
+  chart.setOption({
+    tooltip:{trigger:'axis', valueFormatter:v=>v==null?'—':fmtVal(v,metric)},
+    legend:{top:0},
+    grid:{left:8,right:16,top:36,bottom:56,containLabel:true},
+    xAxis:{type:'category', data:x, boundaryGap:false},
+    yAxis:{type:'value', axisLabel:{formatter:v=>fmtVal(v,metric)}},
+    dataZoom:[{type:'inside'},{type:'slider',height:22,bottom:8}],
+    series: series.map(({_x,...s})=>s)
+  }, true);
+  // 統計行: 最新値と前年同月比（月次系列で計算）
+  const s0 = d.series[flow+'|'+hs6+'|'+partner];
+  let stat='';
+  if(s0){
+    const arr=s0[metric];
+    let i=arr.length-1; while(i>=0 && arr[i]==null) i--;
+    if(i>=0){
+      stat = `最新 ${ymLabel(months[i])}: ${fmtVal(arr[i],metric)}`;
+      if(i>=12 && arr[i-12]){ const r=(arr[i]/arr[i-12]-1)*100;
+        stat += `（前年同月比 ${r>=0?'+':''}${r.toFixed(1)}%）`; }
+    }
+  }
+  $('stats').textContent = `${REPORTERS[rep]} ${flow==='export'?'輸出':'輸入'} ${HS6[hs6]} / ${partner} — ${stat}`;
+  renderCards(rep, d);
+}
+
+function renderCards(rep, d){
+  const months=d.months;
+  const get=(flow)=>{ const a=d.series[flow+'|ALL|World'].v;
+    let i=a.length-1; while(i>=0&&a[i]==null)i--; return {i, v:a[i], prev:i>=12?a[i-12]:null}; };
+  const ex=get('export'), im=get('import');
+  const bal=(ex.v!=null&&im.v!=null)?ex.v-im.v:null;
+  const yoy=o=> o.prev? ((o.v/o.prev-1)*100) : null;
+  const card=(label,o,sub)=>`<div class="card"><div class="label">${label}</div>
+    <div class="value">${fmtUSD(o.v??o)}</div><div class="sub">${sub}</div></div>`;
+  const sub=o=>{ const r=yoy(o); return `${ymLabel(months[o.i])} 全28品目・World` +
+    (r==null?'':` / 前年同月比 <span class="${r>=0?'up':'down'}">${r>=0?'+':''}${r.toFixed(1)}%</span>`); };
+  $('cards').innerHTML =
+    card(`${REPORTERS[rep]} 輸出合計`, ex, sub(ex)) +
+    card(`${REPORTERS[rep]} 輸入合計`, im, sub(im)) +
+    `<div class="card"><div class="label">${REPORTERS[rep]} 収支（輸出−輸入）</div>
+     <div class="value">${fmtUSD(bal)}</div><div class="sub">${ymLabel(months[ex.i])} 全28品目・World</div></div>`;
+}
+
+function downloadCSV(){
+  const rep=$('reporter').value, flow=$('flow').value, hs6=$('hs6').value, partner=$('partner').value;
+  const d=cache[rep]; if(!d) return;
+  const s=d.series[flow+'|'+hs6+'|'+partner]; if(!s) return;
+  let csv='reporter,partner,import_export,hs6,yyyymm,quantity_kg,value_usd\n';
+  d.months.forEach((m,i)=>{ if(s.q[i]!=null||s.v[i]!=null)
+    csv+=`${rep},${partner},${flow},${hs6},${m},${s.q[i]??''},${s.v[i]??''}\n`; });
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
+  a.download=`hs74_${rep}_${flow}_${hs6}_${partner}.csv`; a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+async function init(){
+  meta = await (await fetch('data/meta.json')).json();
+  $('reporter').innerHTML = Object.entries(REPORTERS)
+    .map(([k,v])=>`<option value="${k}">${v}</option>`).join('');
+  $('hs6').innerHTML = Object.entries(HS6)
+    .map(([k,v])=>`<option value="${k}">${v}</option>`).join('');
+  $('hs6').value='740311';
+  chart = echarts.init($('chart'));
+  ['reporter','flow','hs6','partner','metric','mode','range','overlay']
+    .forEach(id=>$(id).addEventListener('change', render));
+  $('dl').addEventListener('click', downloadCSV);
+  window.addEventListener('resize', ()=>chart.resize());
+  const cov = Object.entries(meta.reporters)
+    .map(([k,v])=>`${REPORTERS[k]} ${ymLabel(v.first)}〜${ymLabel(v.last)}`).join('、');
+  $('notes').innerHTML = `
+  <p><strong>収録範囲</strong>: ${cov}。相手国はWorld（世界計）＋金額上位12か国＋Other（その他）で表示しています（順位は収録期間の金額合計）。相手国名はUN Comtradeの英語表記です。741090は現行HS（2022年版）に存在しないため対象は28品目です。</p>
+  <p><strong>出典</strong>: Source: UN Comtrade（日本・米国・韓国・中国・インド・タイの基礎期間）。各国統計による補完期間は、米国=USITC DataWeb、韓国=関税庁（Korea Customs Service）、中国=海関総署（General Administration of Customs of China）、台湾=経済部国際貿易署・進出口值表（原データ: 財政部関務署）、インド=商務省MEIDB（Department of Commerce, Government of India）、タイ=商務省（Information and Communication Technology Center, Ministry of Commerce with cooperation of the Customs Department）です。本ページは各出典の数値を加工（品目・相手国の集計、単位換算）して作成しています。</p>
+  <p><strong>利用条件について</strong>: 本ページは無料の可視化ページです。UN Comtradeの再配布規定では無料の可視化・分析アプリケーションは許可不要とされており、出典表示（Source: UN Comtrade）を行っています。米国連邦政府のデータはパブリックドメイン、インドはGovernment Open Data License – India、台湾は政府資料開放授權條款（OGDL-Taiwan-1.0）、韓国は公共누리（KOGL）第1類型（出典表示）に基づき、いずれも出典を明示して利用しています。中国・タイについては明示的なオープンライセンスを確認できなかったため、出典を明示した無料公開の範囲で利用しています。データの一括ダウンロードは提供していません（表示中系列のCSV保存のみ）。</p>
+  <p><strong>留意点</strong>: 金額の評価基準は国により異なります（輸出FOB・輸入CIFが中心、米国は輸出FAS・輸入Customs Valueで、補完期間の輸入は消費用輸入ベース）。台湾の統計は再輸出・再輸入を含みません。韓国の補完期間は千ドル丸め、インドの補完期間は百万ドル小数2桁（1万ドル刻み）のため小口取引の金額が欠ける場合があります。中国・インドの補完期間は8桁コードから6桁へ集計しています。数量が報告されていない取引は数量欄が空欄です。数値は各国の改定により更新される場合があります。</p>`;
+  await render();
+}
+init();
+</script>
+</body>
+</html>
