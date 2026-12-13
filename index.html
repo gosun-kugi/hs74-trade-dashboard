@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>銅（HS74類）輸出入ダッシュボード | 7か国 月別統計 2020–</title>
-<meta name="description" content="HS74類（銅およびその製品）のうち7403・7404・7407・7408・7409・7410配下28品目の月別輸出入を、日本・米国・韓国・中国・台湾・インド・タイの7か国について相手国別に表示するダッシュボード。">
+<meta name="description" content="HS74類（銅およびその製品）のうち7403・7404・7407・7408・7409・7410配下28品目の月別輸出入を、日本・米国・韓国・中国・台湾・インド・タイ・モロッコ・欧州（EU）の9報告国・地域について相手国別に表示するダッシュボード。">
 <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
 <style>
   :root{--bg:#f7f7f5;--card:#fff;--ink:#1a1a1a;--muted:#666;--accent:#b87333;--border:#e2e0dc}
@@ -37,7 +37,7 @@
 <body>
 <header>
   <h1>銅（HS74類）輸出入ダッシュボード</h1>
-  <p>7403・7404・7407・7408・7409・7410 配下28品目の月別輸出入（相手国別）— 日本・米国・韓国・中国・台湾・インド・タイ、2020年1月〜</p>
+  <p>7403・7404・7407・7408・7409・7410 配下28品目の月別輸出入（相手国別）— 日本・米国・韓国・中国・台湾・インド・タイ・モロッコ・欧州（EU）、2020年1月〜</p>
 </header>
 <main>
   <section class="cards" id="cards"></section>
@@ -66,6 +66,7 @@
         <option value="36">直近3年</option>
       </select></label>
       <label class="chk"><input type="checkbox" id="overlay"> 上位5相手国を重ねる</label>
+      <label class="chk" id="intraWrap" style="display:none"><input type="checkbox" id="intraEU"> EU域内貿易を含む</label>
       <button id="dl">表示中データをCSV保存</button>
     </div>
     <div id="chart"></div>
@@ -75,7 +76,7 @@
 </main>
 <footer>HS74類輸出入ダッシュボード（個人作成・無料公開）</footer>
 <script>
-const REPORTERS = {Japan:'日本', USA:'米国', Korea:'韓国', China:'中国', Taiwan:'台湾', India:'インド', Thailand:'タイ'};
+const REPORTERS = {Japan:'日本', USA:'米国', Korea:'韓国', China:'中国', Taiwan:'台湾', India:'インド', Thailand:'タイ', Morocco:'モロッコ', EU:'欧州（EU）'};
 const HS6 = {
  'ALL':'全28品目合計（Worldのみ）',
  '740311':'740311 精製銅カソード','740312':'740312 ワイヤーバー','740313':'740313 ビレット',
@@ -138,14 +139,19 @@ async function render(){
   const rep=$('reporter').value, flow=$('flow').value, hs6=$('hs6').value,
         metric=$('metric').value, mode=$('mode').value, range=+($('range').value);
   const d = await loadReporter(rep);
+  const intra = $('intraEU').checked;
+  $('intraWrap').style.display = rep==='EU' ? '' : 'none';
+  const extra = rep==='EU' && !intra;
   // 相手国リスト更新
-  const partners = d.partners[flow+'|'+hs6] || ['World'];
+  const partners = d.partners[flow+'|'+hs6+(extra?'|extra':'')] || ['World'];
   const prev = $('partner').value;
-  $('partner').innerHTML = partners.map(p=>`<option value="${p}">${p==='World'?'World（世界計）':p==='Other'?'Other（その他）':p}</option>`).join('');
-  $('partner').value = partners.includes(prev) ? prev : 'World';
+  const plabel = p => p==='World'?'World（世界計）':p==='WorldExtraEU'?'World（EU域外計）':
+    (p==='Other'||p==='OtherExtraEU')?'Other（その他）':p;
+  $('partner').innerHTML = partners.map(p=>`<option value="${p}">${plabel(p)}</option>`).join('');
+  $('partner').value = partners.includes(prev) ? prev : partners[0];
   const partner = $('partner').value;
   const overlay = $('overlay').checked && hs6!=='ALL';
-  const names = overlay ? partners.filter(p=>p!=='World'&&p!=='Other').slice(0,5) : [partner];
+  const names = overlay ? partners.filter(p=>!p.startsWith('World')&&!p.startsWith('Other')).slice(0,5) : [partner];
   let months = d.months;
   const series = names.map(name=>{
     const s = d.series[flow+'|'+hs6+'|'+name];
@@ -153,7 +159,7 @@ async function render(){
     let ms = months;
     if(range && mode!=='annual_sum' && mode!=='annual_avg'){ ms = months.slice(-range); arr = arr.slice(-range); }
     const t = transform(ms, arr, mode);
-    return {name: name==='World'?'World':name, type:'line', smooth:false, symbol:'none',
+    return {name: name==='WorldExtraEU'?'World（域外）':name==='OtherExtraEU'?'Other':name, type:'line', smooth:false, symbol:'none',
             data:t.y, _x:t.x, connectNulls:false};
   });
   const x = series[0]._x;
@@ -179,25 +185,25 @@ async function render(){
     }
   }
   $('stats').textContent = `${REPORTERS[rep]} ${flow==='export'?'輸出':'輸入'} ${HS6[hs6]} / ${partner} — ${stat}`;
-  renderCards(rep, d);
+  renderCards(rep, d, extra);
 }
 
-function renderCards(rep, d){
+function renderCards(rep, d, extra){
   const months=d.months;
-  const get=(flow)=>{ const a=d.series[flow+'|ALL|World'].v;
+  const get=(flow)=>{ const a=d.series[flow+'|ALL|'+(extra?'WorldExtraEU':'World')].v;
     let i=a.length-1; while(i>=0&&a[i]==null)i--; return {i, v:a[i], prev:i>=12?a[i-12]:null}; };
   const ex=get('export'), im=get('import');
   const bal=(ex.v!=null&&im.v!=null)?ex.v-im.v:null;
   const yoy=o=> o.prev? ((o.v/o.prev-1)*100) : null;
   const card=(label,o,sub)=>`<div class="card"><div class="label">${label}</div>
     <div class="value">${fmtUSD(o.v??o)}</div><div class="sub">${sub}</div></div>`;
-  const sub=o=>{ const r=yoy(o); return `${ymLabel(months[o.i])} 全28品目・World` +
+  const sub=o=>{ const r=yoy(o); return `${ymLabel(months[o.i])} 全28品目・${extra?'EU域外計':'World'}` +
     (r==null?'':` / 前年同月比 <span class="${r>=0?'up':'down'}">${r>=0?'+':''}${r.toFixed(1)}%</span>`); };
   $('cards').innerHTML =
     card(`${REPORTERS[rep]} 輸出合計`, ex, sub(ex)) +
     card(`${REPORTERS[rep]} 輸入合計`, im, sub(im)) +
     `<div class="card"><div class="label">${REPORTERS[rep]} 収支（輸出−輸入）</div>
-     <div class="value">${fmtUSD(bal)}</div><div class="sub">${ymLabel(months[ex.i])} 全28品目・World</div></div>`;
+     <div class="value">${fmtUSD(bal)}</div><div class="sub">${ymLabel(months[ex.i])} 全28品目・${extra?'EU域外計':'World'}</div></div>`;
 }
 
 function downloadCSV(){
@@ -221,7 +227,7 @@ async function init(){
     .map(([k,v])=>`<option value="${k}">${v}</option>`).join('');
   $('hs6').value='740311';
   chart = echarts.init($('chart'));
-  ['reporter','flow','hs6','partner','metric','mode','range','overlay']
+  ['reporter','flow','hs6','partner','metric','mode','range','overlay','intraEU']
     .forEach(id=>$(id).addEventListener('change', render));
   $('dl').addEventListener('click', downloadCSV);
   window.addEventListener('resize', ()=>chart.resize());
@@ -229,8 +235,9 @@ async function init(){
     .map(([k,v])=>`${REPORTERS[k]} ${ymLabel(v.first)}〜${ymLabel(v.last)}`).join('、');
   $('notes').innerHTML = `
   <p><strong>収録範囲</strong>: ${cov}。相手国はWorld（世界計）＋金額上位12か国＋Other（その他）で表示しています（順位は収録期間の金額合計）。相手国名はUN Comtradeの英語表記です。741090は現行HS（2022年版）に存在しないため対象は28品目です。</p>
-  <p><strong>出典</strong>: Source: UN Comtrade（日本・米国・韓国・中国・インド・タイの基礎期間）。各国統計による補完期間は、米国=USITC DataWeb、韓国=関税庁（Korea Customs Service）、中国=海関総署（General Administration of Customs of China）、台湾=経済部国際貿易署・進出口值表（原データ: 財政部関務署）、インド=商務省MEIDB（Department of Commerce, Government of India）、タイ=商務省（Information and Communication Technology Center, Ministry of Commerce with cooperation of the Customs Department）です。本ページは各出典の数値を加工（品目・相手国の集計、単位換算）して作成しています。</p>
-  <p><strong>利用条件について</strong>: 本ページは無料の可視化ページです。UN Comtradeの再配布規定では無料の可視化・分析アプリケーションは許可不要とされており、出典表示（Source: UN Comtrade）を行っています。米国連邦政府のデータはパブリックドメイン、インドはGovernment Open Data License – India、台湾は政府資料開放授權條款（OGDL-Taiwan-1.0）、韓国は公共누리（KOGL）第1類型（出典表示）に基づき、いずれも出典を明示して利用しています。中国・タイについては明示的なオープンライセンスを確認できなかったため、出典を明示した無料公開の範囲で利用しています。データの一括ダウンロードは提供していません（表示中系列のCSV保存のみ）。</p>
+  <p><strong>出典</strong>: Source: UN Comtrade（日本・米国・韓国・中国・インド・タイの基礎期間）。各国統計による補完期間は、米国=USITC DataWeb、韓国=関税庁（Korea Customs Service）、中国=海関総署（General Administration of Customs of China）、台湾=経済部国際貿易署・進出口值表（原データ: 財政部関務署）、インド=商務省MEIDB（Department of Commerce, Government of India）、タイ=商務省（Information and Communication Technology Center, Ministry of Commerce with cooperation of the Customs Department）、欧州（EU）の補完期間=Eurostat Comext（金額はECB月平均レートでユーロから米ドルへ換算）です。モロッコと欧州（EU）の基礎期間はUN Comtradeです。本ページは各出典の数値を加工（品目・相手国の集計、単位換算）して作成しています。</p>
+  <p><strong>利用条件について</strong>: 本ページは無料の可視化ページです。UN Comtradeの再配布規定では無料の可視化・分析アプリケーションは許可不要とされており、出典表示（Source: UN Comtrade）を行っています。米国連邦政府のデータはパブリックドメイン、インドはGovernment Open Data License – India、台湾は政府資料開放授權條款（OGDL-Taiwan-1.0）、韓国は公共누리（KOGL）第1類型（出典表示）、Eurostatのデータは出典表示で再利用可とされており、いずれも出典を明示して利用しています。中国・タイについては明示的なオープンライセンスを確認できなかったため、出典を明示した無料公開の範囲で利用しています。データの一括ダウンロードは提供していません（表示中系列のCSV保存のみ）。</p>
+  <p><strong>欧州（EU）について</strong>: 標準ではEU域内貿易（加盟国間）を除いた域外貿易を表示します。「EU域内貿易を含む」にチェックすると、世界計と相手国リストに加盟国が含まれます。域外計は世界計から加盟国計を差し引いて算出しています。</p>
   <p><strong>留意点</strong>: 金額の評価基準は国により異なります（輸出FOB・輸入CIFが中心、米国は輸出FAS・輸入Customs Valueで、補完期間の輸入は消費用輸入ベース）。台湾の統計は再輸出・再輸入を含みません。韓国の補完期間は千ドル丸め、インドの補完期間は百万ドル小数2桁（1万ドル刻み）のため小口取引の金額が欠ける場合があります。中国・インドの補完期間は8桁コードから6桁へ集計しています。数量が報告されていない取引は数量欄が空欄です。数値は各国の改定により更新される場合があります。</p>`;
   await render();
 }
